@@ -1,0 +1,159 @@
+#include <string>
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <deque>
+#include <iterator>
+#include <fstream>
+#include <sstream>
+#include <set>
+#include <unordered_set>
+
+using namespace std;
+
+class car {
+	public:
+    string name;
+	vector <float> fuel;
+	int max_speed;
+	int power;
+
+	
+	car(string name, vector<float> fuel, int max_speed, int power) { //конструктор
+		this->name = name;
+		this->fuel = fuel;
+		this->max_speed = max_speed;
+		this->power = power;
+
+		if (fuel.size() != 3) {
+			throw invalid_argument("Fuel vector must have exactly 3 elements.");
+		}
+	}
+
+	friend ostream& operator << (std::ostream& os, const car& c);
+};
+
+//оператор <<
+ostream& operator << (std::ostream& os, const car& c) {
+	os << "Имя тачки: " << c.name << "\n";
+	os << "Расход на разных трассах: ";
+	for (const auto& f : c.fuel) {
+		os << f << " ";
+	}
+	os << "\nМаксимальная скорость: " << c.max_speed << "\n";
+	os << "Мощность: " << c.power << "\n";
+	return os;
+}
+
+struct Hash {
+	size_t operator()(const car& c) const {
+		size_t h1 = hash<string>()(c.name);
+		size_t h2 = hash<float>()(c.fuel[0]);
+		size_t h3 = hash<float>()(c.fuel[1]);
+		size_t h4 = hash<float>()(c.fuel[2]);
+		size_t h5 = hash<int>()(c.max_speed);
+		size_t h6 = hash<int>()(c.power);
+		return h1 ^ (h2 << 1) ^ (h3 << 2) ^ (h4 << 3) ^ (h5 << 4) ^ (h6 << 5);
+	}
+};
+
+bool cmp(const car& a, const car& b) { //компаратор
+	return a.fuel[2] < b.fuel[2];
+}
+
+bool cmp_s(const car& a, const car& b) { //компаратор для set
+	if (a.fuel[2] != b.fuel[2]) {
+		return a.fuel[2] < b.fuel[2]; // Сначала по расходу
+	}
+	if (a.power != b.power){
+		return a.power < b.power;
+	}
+
+	return a.name < b.name; // Если расходы равны, то по алфавиту
+}
+
+bool operator==(const car& a, const car& b) { //оператор сравнения для unordered_set
+	return a.name == b.name && a.fuel == b.fuel && a.max_speed == b.max_speed && a.power == b.power;
+}
+
+
+
+int main()
+{	
+
+	setlocale(LC_ALL, "Russian");
+	vector <car> cars; //создаем контейнер
+	string line;
+	string name;
+	ifstream fin;
+	string f1, f2, f3, max_speed_str, power_str;
+
+	fin.open("input.txt");
+	while (getline(fin, line)) {
+		if (line.empty()) continue;
+		stringstream ss(line);
+		getline(ss, name, ',');
+		getline(ss, f1, ',');
+		getline(ss, f2, ',');
+		getline(ss, f3, ',');
+		getline(ss, max_speed_str, ',');
+		getline(ss, power_str, ',');
+
+		float fuel1 = stof(f1);
+		float fuel2 = stof(f2);
+		float fuel3 = stof(f3);
+		int max_speed = stoi(max_speed_str);
+		int power = stoi(power_str);
+
+		car c(name, { fuel1, fuel2, fuel3 }, max_speed, power);
+		cars.push_back(c);
+	}
+
+
+	ofstream fout;
+	fout.open("output.txt");
+
+	fout << "Исходный контейнер(vector): " << endl;
+	for (const auto& c : cars) { //выводим vector
+		fout << c << endl;
+	}
+
+	deque <car> cars_deque; //создаем контейнер
+	copy(cars.begin(), cars.end(), back_inserter(cars_deque));
+
+
+	sort(cars.begin(), cars.end(), cmp);
+
+	fout << "Отсортированный контейнер(vector): " << endl;
+	for (const auto& c : cars) { //выводим отсортированный vector
+		fout << c << endl;
+	}
+
+	fout << "Контейнер(deque), без сортировки: " << endl;
+	for (const auto& c : cars_deque) { //выводим контейнер (не отсортированный)
+		fout << c << endl;
+	}
+
+	set <car, bool(*)(const car&, const car&)> set_car(cmp_s); //создаем set(он будет отсортирован сам)
+	for (const auto& c : cars) {
+		set_car.insert(c);
+	}
+
+	unordered_set <car, Hash> unordered_set_car; //создаем unordered_set
+	for (const auto& c : cars) {
+		unordered_set_car.insert(c);
+	}
+
+	fout << "Контейнер(unordered_set): " << endl;
+	for (const auto& c : unordered_set_car) {
+		fout << c << endl;
+	}
+
+	fout << "Контейнер(set): " << endl;
+	for (const auto& c : set_car) {
+		fout << c << endl;
+	}
+
+	fout.close();
+}
+
